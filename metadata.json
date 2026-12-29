@@ -1,6 +1,6 @@
 {
-  "name": "DOIT — From Intention to Achievement",
-  "description": "Turn your ambitions into achievable daily actions with an intelligent platform that helps you plan, execute, adapt and grow.",
+  "name": "ORVETHA AI — Building Intelligent Digital Experiences",
+  "description": "ORVETHA AI builds intelligent digital products, adaptive planning systems, and contextual AI workspaces that turn ideas into measurable daily progress.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

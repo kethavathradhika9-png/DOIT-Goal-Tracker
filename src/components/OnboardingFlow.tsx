@@ -116,7 +116,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           deadline,
         },
       });
-      onNotify('success', 'Goal saved to your DOIT workspace.');
+      onNotify('success', 'Goal saved to your ORVETHA AI workspace.');
       onComplete(res.workspace);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save goal.');
@@ -277,8 +277,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                     Where are you starting from?
                   </h1>
                   <p className="text-sm text-[#64748B] dark:text-slate-400">
-                    DOIT calibrates your first milestones and difficulty curve around your current
-                    baseline.
+                    ORVETHA AI calibrates your first milestones and difficulty curve around your
+                    current baseline.
                   </p>
                 </div>
 
@@ -405,7 +405,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                     When would you like to achieve your goal?
                   </h1>
                   <p className="text-sm text-[#64748B] dark:text-slate-400">
-                    Pick a target horizon so DOIT can space your milestones accurately.
+                    Pick a target horizon so ORVETHA AI can space your milestones accurately.
                   </p>
                 </div>
 
@@ -473,8 +473,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                     Let’s create your personalized roadmap.
                   </h1>
                   <p className="text-sm text-[#64748B] dark:text-slate-400">
-                    Review your blueprint below. DOIT will generate sequential milestones, weekly
-                    objectives, and right-sized daily actions.
+                    Review your blueprint below. ORVETHA AI will generate sequential milestones,
+                    weekly objectives, and right-sized daily actions.
                   </p>
                 </div>
 

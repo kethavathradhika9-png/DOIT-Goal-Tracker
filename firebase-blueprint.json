@@ -1,0 +1,519 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, preferences, and onboarding state stored strictly under owner UID.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "startingLevel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dailyMinutes": {
+          "type": "integer",
+          "description": "Daily focus budget in minutes (10 to 480)."
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "notifications": {
+          "type": "object",
+          "description": "Notification preference flags."
+        },
+        "privacy": {
+          "type": "object",
+          "description": "Privacy preference flags."
+        },
+        "createdDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "email",
+        "avatarUrl",
+        "roleTitle",
+        "startingLevel",
+        "dailyMinutes",
+        "onboardingCompleted",
+        "theme",
+        "notifications",
+        "privacy",
+        "createdDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "User goal with bounded milestones, weekly objectives, and recommended resources.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Education",
+            "Career",
+            "Business",
+            "Personal Development",
+            "Health and Fitness",
+            "Financial Goals",
+            "Other"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "archived", "completed"]
+        },
+        "deadline": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "estimatedTimeline": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "startingPoint": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "dailyMinutes": {
+          "type": "integer"
+        },
+        "milestones": {
+          "type": "array",
+          "description": "Bounded list of up to 20 milestone maps."
+        },
+        "weeklyObjectives": {
+          "type": "array",
+          "description": "Bounded list of up to 20 weekly objective maps."
+        },
+        "resources": {
+          "type": "array",
+          "description": "Bounded list of up to 20 resource maps."
+        },
+        "createdDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "description",
+        "category",
+        "status",
+        "deadline",
+        "estimatedTimeline",
+        "startingPoint",
+        "dailyMinutes",
+        "milestones",
+        "weeklyObjectives",
+        "resources",
+        "createdDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Daily execution task linked to an existing user-owned Goal.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "goalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "milestoneId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "estimatedMinutes": {
+          "type": "integer"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["High", "Medium", "Low"]
+        },
+        "timeOfDay": {
+          "type": "string",
+          "enum": ["Morning", "Afternoon", "Evening"]
+        },
+        "scheduledDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "completed"]
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "goalId",
+        "title",
+        "description",
+        "estimatedMinutes",
+        "priority",
+        "timeOfDay",
+        "scheduledDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityDay": {
+      "title": "ActivityDay",
+      "description": "Daily completion and focus-minute summary keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "completedCount": {
+          "type": "integer"
+        },
+        "plannedCount": {
+          "type": "integer"
+        },
+        "minutesFocused": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "label",
+        "completedCount",
+        "plannedCount",
+        "minutesFocused",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single AI Mentor chat turn belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "role", "content", "createdAtIso", "createdAt"]
+    },
+    "AIInsight": {
+      "title": "AIInsight",
+      "description": "Dashboard AI insight recommendation for the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "recommendation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "impact": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "actionLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "targetPage": {
+          "type": "string",
+          "enum": ["overview", "goals", "roadmaps", "tasks", "mentor", "progress", "achievements", "launch", "settings"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "recommendation", "impact", "actionLabel", "targetPage", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification item scoped to the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "timeAgo": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "targetPage": {
+          "type": "string",
+          "enum": ["overview", "goals", "roadmaps", "tasks", "mentor", "progress", "achievements", "launch", "settings"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "detail", "timeAgo", "read", "createdAt"]
+    },
+    "UnlockedAchievement": {
+      "title": "UnlockedAchievement",
+      "description": "Tracks when an achievement badge was unlocked for a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unlockedDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "unlockedDate", "createdAt"]
+    },
+    "FeedbackItem": {
+      "title": "FeedbackItem",
+      "description": "Waitlist, contact, feature request, or bug report entry with PII isolated to submitter or admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["General", "Feature Request", "Bug Report", "Waitlist"]
+        },
+        "planInterest": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "email", "category", "rating", "message", "createdAtIso", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile and preferences (strictly owner-only)."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "Goals owned by the user with bounded milestone, objective, and resource lists."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Daily execution tasks linked to an existing goal under the same user."
+    },
+    "/users/{userId}/activityDays/{dateId}": {
+      "schema": { "$ref": "#/entities/ActivityDay" },
+      "description": "Daily focus and completion aggregates keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "AI Mentor conversation turns scoped to the user."
+    },
+    "/users/{userId}/insights/{insightId}": {
+      "schema": { "$ref": "#/entities/AIInsight" },
+      "description": "Generated AI dashboard insights scoped to the user."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "In-app notifications scoped to the user."
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/UnlockedAchievement" },
+      "description": "Unlocked achievement records scoped to the user."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackItem" },
+      "description": "Waitlist and product feedback submissions. Create is validated for visitors or signed-in users; reads are restricted to the submitting owner or verified founder admin email."
+    }
+  }
+}

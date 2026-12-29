@@ -1,0 +1,331 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isEmailVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isVerifiedOwner(userId) {
+      return isEmailVerified() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'kethavathradhika9@gmail.com';
+    }
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isValidAppPage(p) {
+      return p in ['overview', 'goals', 'roadmaps', 'tasks', 'mentor', 'progress', 'achievements', 'launch', 'settings'];
+    }
+    function isValidCategory(c) {
+      return c in ['Education', 'Career', 'Business', 'Personal Development', 'Health and Fitness', 'Financial Goals', 'Other'];
+    }
+    function isValidBoundedMapList(list) {
+      return list is list && list.size() <= 20 && (list.size() == 0 || list[0] is map);
+    }
+
+    function isValidNotificationPrefs(n) {
+      return n is map
+        && n.keys().hasAll(['dailyDigest', 'streakReminders', 'mentorInsights', 'milestoneAlerts'])
+        && n.keys().hasOnly(['dailyDigest', 'streakReminders', 'mentorInsights', 'milestoneAlerts'])
+        && n.dailyDigest is bool
+        && n.streakReminders is bool
+        && n.mentorInsights is bool
+        && n.milestoneAlerts is bool;
+    }
+
+    function isValidPrivacyPrefs(p) {
+      return p is map
+        && p.keys().hasAll(['analyticsEnabled', 'mentorContextSharing'])
+        && p.keys().hasOnly(['analyticsEnabled', 'mentorContextSharing'])
+        && p.analyticsEnabled is bool
+        && p.mentorContextSharing is bool;
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.ownerId == userId
+        && isValidStr(data.name, 1, 80)
+        && isValidStr(data.email, 3, 160)
+        && isValidStr(data.avatarUrl, 0, 500)
+        && isValidStr(data.roleTitle, 0, 60)
+        && isValidStr(data.startingLevel, 0, 80)
+        && data.dailyMinutes is int && data.dailyMinutes >= 10 && data.dailyMinutes <= 480
+        && data.onboardingCompleted is bool
+        && data.theme in ['light', 'dark', 'system']
+        && isValidNotificationPrefs(data.notifications)
+        && isValidPrivacyPrefs(data.privacy)
+        && isValidDateStr(data.createdDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.ownerId == userId
+        && isValidStr(data.title, 3, 160)
+        && isValidStr(data.description, 0, 1000)
+        && isValidCategory(data.category)
+        && data.status in ['active', 'paused', 'archived', 'completed']
+        && isValidDateStr(data.deadline)
+        && isValidStr(data.estimatedTimeline, 0, 60)
+        && isValidStr(data.startingPoint, 0, 200)
+        && data.dailyMinutes is int && data.dailyMinutes >= 10 && data.dailyMinutes <= 360
+        && isValidBoundedMapList(data.milestones)
+        && isValidBoundedMapList(data.weeklyObjectives)
+        && isValidBoundedMapList(data.resources)
+        && isValidDateStr(data.createdDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.goalId)
+        && (!('milestoneId' in data) || isValidStr(data.milestoneId, 0, 128))
+        && isValidStr(data.title, 2, 200)
+        && isValidStr(data.description, 0, 1000)
+        && data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 240
+        && data.priority in ['High', 'Medium', 'Low']
+        && data.timeOfDay in ['Morning', 'Afternoon', 'Evening']
+        && isValidDateStr(data.scheduledDate)
+        && data.status in ['pending', 'in_progress', 'completed']
+        && (!('completedAt' in data) || isValidStr(data.completedAt, 0, 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityDay(data, userId) {
+      return data.ownerId == userId
+        && isValidDateStr(data.date)
+        && isValidStr(data.label, 1, 12)
+        && data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 500
+        && data.plannedCount is int && data.plannedCount >= 0 && data.plannedCount <= 500
+        && data.minutesFocused is int && data.minutesFocused >= 0 && data.minutesFocused <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.ownerId == userId
+        && data.role in ['user', 'assistant']
+        && isValidStr(data.content, 1, 4000)
+        && isValidStr(data.createdAtIso, 1, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAIInsight(data, userId) {
+      return data.ownerId == userId
+        && isValidStr(data.title, 1, 160)
+        && isValidStr(data.recommendation, 1, 600)
+        && isValidStr(data.impact, 0, 120)
+        && isValidStr(data.actionLabel, 0, 60)
+        && isValidAppPage(data.targetPage)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data, userId) {
+      return data.ownerId == userId
+        && isValidStr(data.title, 1, 120)
+        && isValidStr(data.detail, 0, 400)
+        && isValidStr(data.timeAgo, 0, 40)
+        && data.read is bool
+        && (!('targetPage' in data) || isValidAppPage(data.targetPage))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAchievement(data, userId) {
+      return data.ownerId == userId
+        && isValidDateStr(data.unlockedDate)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return (data.ownerId == null || (isEmailVerified() && data.ownerId == request.auth.uid))
+        && isValidStr(data.name, 1, 80)
+        && isValidStr(data.email, 0, 160)
+        && data.category in ['General', 'Feature Request', 'Bug Report', 'Waitlist']
+        && (!('planInterest' in data) || isValidStr(data.planInterest, 0, 40))
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && isValidStr(data.message, 5, 1000)
+        && isValidStr(data.createdAtIso, 1, 40)
+        && data.createdAt is timestamp
+        && (data.category != 'Waitlist' || data.email.size() >= 5);
+    }
+
+    // 1. User Profile (PII isolated strictly to verified owner)
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll(['ownerId', 'name', 'email', 'avatarUrl', 'roleTitle', 'startingLevel', 'dailyMinutes', 'onboardingCompleted', 'theme', 'notifications', 'privacy', 'createdDate', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'email', 'avatarUrl', 'roleTitle', 'startingLevel', 'dailyMinutes', 'onboardingCompleted', 'theme', 'notifications', 'privacy', 'createdDate', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdDate == existing().createdDate
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'roleTitle', 'dailyMinutes', 'theme', 'notifications', 'privacy', 'avatarUrl', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['startingLevel', 'dailyMinutes', 'onboardingCompleted', 'updatedAt'])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // 2. Goals
+      match /goals/{goalId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(goalId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(goalId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'description', 'category', 'status', 'deadline', 'estimatedTimeline', 'startingPoint', 'dailyMinutes', 'milestones', 'weeklyObjectives', 'resources', 'createdDate', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'description', 'category', 'status', 'deadline', 'estimatedTimeline', 'startingPoint', 'dailyMinutes', 'milestones', 'weeklyObjectives', 'resources', 'createdDate', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isValidGoal(incoming(), userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(goalId)
+          && isValidGoal(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().createdDate == existing().createdDate
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'status', 'deadline', 'estimatedTimeline', 'startingPoint', 'dailyMinutes', 'milestones', 'weeklyObjectives', 'resources', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['milestones', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['weeklyObjectives', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(goalId);
+      }
+
+      // 3. Tasks (requires parent Goal exists under the same user)
+      match /tasks/{taskId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(taskId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(taskId)
+          && incoming().keys().hasAll(['ownerId', 'goalId', 'title', 'description', 'estimatedMinutes', 'priority', 'timeOfDay', 'scheduledDate', 'status', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'goalId', 'milestoneId', 'title', 'description', 'estimatedMinutes', 'priority', 'timeOfDay', 'scheduledDate', 'status', 'completedAt', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isValidTask(incoming(), userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/goals/$(incoming().goalId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().goalId == existing().goalId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'estimatedMinutes', 'priority', 'timeOfDay', 'scheduledDate', 'status', 'completedAt', 'milestoneId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(taskId);
+      }
+
+      // 4. Activity Days
+      match /activityDays/{dateId} {
+        allow get: if isVerifiedOwner(userId) && isValidDateStr(dateId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create, update: if isVerifiedOwner(userId)
+          && isValidDateStr(dateId)
+          && incoming().date == dateId
+          && incoming().keys().hasAll(['ownerId', 'date', 'label', 'completedCount', 'plannedCount', 'minutesFocused', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'date', 'label', 'completedCount', 'plannedCount', 'minutesFocused', 'updatedAt'])
+          && incoming().updatedAt == request.time
+          && isValidActivityDay(incoming(), userId);
+        allow delete: if isVerifiedOwner(userId) && isValidDateStr(dateId);
+      }
+
+      // 5. AI Mentor Chat History
+      match /chatMessages/{messageId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(messageId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(messageId)
+          && incoming().keys().hasAll(['ownerId', 'role', 'content', 'createdAtIso', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'role', 'content', 'createdAtIso', 'createdAt'])
+          && incoming().createdAt == request.time
+          && isValidChatMessage(incoming(), userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(messageId);
+      }
+
+      // 6. AI Insights
+      match /insights/{insightId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(insightId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(insightId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'recommendation', 'impact', 'actionLabel', 'targetPage', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'recommendation', 'impact', 'actionLabel', 'targetPage', 'createdAt'])
+          && incoming().createdAt == request.time
+          && isValidAIInsight(incoming(), userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(insightId);
+      }
+
+      // 7. In-App Notifications
+      match /notifications/{notificationId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(notificationId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(notificationId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'detail', 'timeAgo', 'read', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'detail', 'timeAgo', 'read', 'targetPage', 'createdAt'])
+          && incoming().createdAt == request.time
+          && isValidNotification(incoming(), userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(notificationId)
+          && isValidNotification(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(notificationId);
+      }
+
+      // 8. Unlocked Achievements
+      match /achievements/{achievementId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(achievementId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(achievementId)
+          && incoming().keys().hasAll(['ownerId', 'unlockedDate', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'unlockedDate', 'createdAt'])
+          && incoming().createdAt == request.time
+          && isValidAchievement(incoming(), userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(achievementId);
+      }
+    }
+
+    // 9. Public-submit Feedback & Waitlist (PII isolated to submitter or verified admin)
+    match /feedback/{feedbackId} {
+      allow get: if isAdmin() || (isEmailVerified() && resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() || (isEmailVerified() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(feedbackId)
+        && incoming().keys().hasAll(['ownerId', 'name', 'email', 'category', 'rating', 'message', 'createdAtIso', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'email', 'category', 'planInterest', 'rating', 'message', 'createdAtIso', 'createdAt'])
+        && incoming().createdAt == request.time
+        && isValidFeedback(incoming());
+      allow update, delete: if isAdmin() && isValidId(feedbackId);
+    }
+  }
+}

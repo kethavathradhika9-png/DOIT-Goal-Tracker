@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { signInWithPopup } from 'firebase/auth';
+import { ArrowLeft, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { BrandMark } from './BrandMark';
-import { apiRequest } from '../lib/api';
+import { startLocalDemo } from '../lib/demoStore';
+import { auth, googleProvider } from '../lib/firebase';
+import { loadWorkspace } from '../lib/firestoreStore';
 import type { PublicRoute, WorkspaceData } from '../types';
 
 interface AuthPagesProps {
@@ -17,519 +20,206 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
   onAuthSuccess,
   onNotify,
 }) => {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [infoMsg, setInfoMsg] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
-  const resetMessages = () => {
+  const handleGoogleSignIn = async () => {
     setErrorMsg('');
-    setInfoMsg('');
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    resetMessages();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErrorMsg('Please enter a valid email address.');
-      return;
-    }
-    if (!password) {
-      setErrorMsg('Please enter your password.');
-      return;
-    }
-
-    setSubmitting(true);
+    setSigningIn(true);
     try {
-      const res = await apiRequest<{ token: string; workspace: WorkspaceData }>(
-        '/api/auth/login',
-        {
-          method: 'POST',
-          body: { email: email.trim(), password, rememberMe },
-        }
+      const cred = await signInWithPopup(auth, googleProvider);
+      const workspace = await loadWorkspace(cred.user);
+      onNotify(
+        'success',
+        mode === 'signup'
+          ? 'Your ORVETHA AI workspace is ready!'
+          : `Welcome back, ${workspace.user.name.split(' ')[0]}!`
       );
-      onAuthSuccess(res.token, res.workspace);
+      onAuthSuccess(`firebase:${cred.user.uid}`, workspace);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in.');
+      const raw = err instanceof Error ? err.message : String(err);
+      if (raw.includes('popup-closed-by-user') || raw.includes('cancelled-popup-request')) {
+        setErrorMsg('Sign-in popup was closed. Please click Continue with Google to try again.');
+      } else if (raw.includes('popup-blocked')) {
+        setErrorMsg('Your browser blocked the sign-in popup. Please allow popups for this site.');
+      } else {
+        setErrorMsg('Unable to sign in with Google right now. Please try again shortly.');
+      }
     } finally {
-      setSubmitting(false);
+      setSigningIn(false);
     }
   };
 
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    resetMessages();
-    if (name.trim().length < 2) {
-      setErrorMsg('Please enter your full name (at least 2 characters).');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErrorMsg('Please enter a valid email address.');
-      return;
-    }
-    if (password.length < 8) {
-      setErrorMsg('Password must be at least 8 characters long.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setErrorMsg('Passwords do not match.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await apiRequest<{ token: string; workspace: WorkspaceData }>(
-        '/api/auth/signup',
-        {
-          method: 'POST',
-          body: { name: name.trim(), email: email.trim(), password },
-        }
-      );
-      onNotify('success', 'Welcome to DOIT! Let’s personalize your first roadmap.');
-      onAuthSuccess(res.token, res.workspace);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to create account.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleForgot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    resetMessages();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErrorMsg('Please enter a valid email address.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await apiRequest<{ message: string }>('/api/auth/forgot-password', {
-        method: 'POST',
-        body: { email: email.trim() },
-      });
-      setInfoMsg(res.message);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to process request.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDemo = async () => {
-    resetMessages();
-    setDemoLoading(true);
-    try {
-      const res = await apiRequest<{ token: string; workspace: WorkspaceData }>(
-        '/api/auth/demo',
-        { method: 'POST' }
-      );
-      onNotify('info', 'Signed in to the interactive DOIT demo workspace.');
-      onAuthSuccess(res.token, res.workspace);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not load demo workspace.');
-    } finally {
-      setDemoLoading(false);
-    }
+  const handleDemo = () => {
+    setErrorMsg('');
+    const res = startLocalDemo();
+    onNotify('info', 'Entered isolated ORVETHA AI demo sandbox (changes stay in your browser).');
+    onAuthSuccess(res.token, res.workspace);
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#F8FAFC] dark:bg-[#0B0F19]">
-      {/* Left Form Panel */}
-      <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-white dark:bg-slate-950">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#050507] text-[#F5F3FF]">
+      {/* Left Auth Panel */}
+      <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-[#07070B] border-r border-white/[0.08]">
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={() => onChangeMode('landing')}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#64748B] hover:text-[#111827] dark:text-slate-400 dark:hover:text-white transition-colors"
+            className="inline-flex items-center gap-2 text-sm font-medium text-zinc-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Home
           </button>
-          <BrandMark size="sm" />
+          <BrandMark size="sm" inverted />
         </div>
 
-        <div className="mx-auto w-full max-w-md py-10">
-          {mode === 'login' && (
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#111827] dark:text-white">
-                  Welcome back
-                </h1>
-                <p className="text-sm text-[#64748B] dark:text-slate-400">
-                  Sign in to continue executing your daily roadmap.
-                </p>
-              </div>
+        <div className="mx-auto w-full max-w-md py-10 space-y-6">
+          <div className="space-y-2">
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-white">
+              {mode === 'signup' ? 'Launch your workspace' : 'Welcome back'}
+            </h1>
+            <p className="text-sm text-zinc-400">
+              {mode === 'signup'
+                ? 'Sign in with Google to save your goals, AI roadmaps, and progress securely in Cloud Firestore.'
+                : 'Sign in with Google to continue inside your ORVETHA AI workspace across devices.'}
+            </p>
+          </div>
 
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
-                >
-                  {errorMsg}
-                </div>
-              )}
-
-              <form onSubmit={handleLogin} className="space-y-4" noValidate>
-                <div>
-                  <label
-                    htmlFor="login-email"
-                    className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
-                  >
-                    Email address
-                  </label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@domain.com"
-                    className="w-full rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="login-password"
-                    className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
-                  >
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="login-password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="w-full rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 pr-10 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#111827] dark:hover:text-white"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-xs">
-                  <label className="inline-flex items-center gap-2 text-[#64748B] dark:text-slate-400 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
-                    />
-                    Remember me
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetMessages();
-                      onChangeMode('forgot-password');
-                    }}
-                    className="font-semibold text-[#4F46E5] dark:text-indigo-400 hover:underline"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 py-2.5 text-sm font-semibold text-white transition-colors"
-                >
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Sign In
-                </button>
-              </form>
-
-              <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-[#E5E7EB] dark:border-slate-800" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-white dark:bg-slate-950 px-3 text-[#64748B] dark:text-slate-400">
-                    or
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleDemo}
-                disabled={demoLoading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 py-2.5 text-sm font-semibold text-[#111827] dark:text-slate-100 transition-colors"
-              >
-                {demoLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                Explore Interactive Demo Workspace
-              </button>
-
-              <p className="text-center text-sm text-[#64748B] dark:text-slate-400">
-                New to DOIT?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetMessages();
-                    onChangeMode('signup');
-                  }}
-                  className="font-semibold text-[#4F46E5] dark:text-indigo-400 hover:underline"
-                >
-                  Create an account
-                </button>
-              </p>
+          {errorMsg && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-200"
+            >
+              {errorMsg}
             </div>
           )}
 
-          {mode === 'signup' && (
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#111827] dark:text-white">
-                  Create your DOIT account
-                </h1>
-                <p className="text-sm text-[#64748B] dark:text-slate-400">
-                  From intention to achievement in less than two minutes.
-                </p>
-              </div>
-
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
-                >
-                  {errorMsg}
-                </div>
+          <div className="space-y-3">
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={handleGoogleSignIn}
+              className="w-full inline-flex items-center justify-center gap-3 rounded-xl border border-white/15 bg-white text-[#050507] hover:bg-zinc-200 px-4 py-3 text-sm font-semibold shadow-sm transition-colors disabled:opacity-60"
+            >
+              {signingIn ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#7C3AED]" />
+              ) : (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
               )}
+              {signingIn ? 'Signing in...' : 'Continue with Google'}
+            </button>
 
-              <form onSubmit={handleSignup} className="space-y-4" noValidate>
-                <div>
-                  <label
-                    htmlFor="signup-name"
-                    className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
-                  >
-                    Full name
-                  </label>
-                  <input
-                    id="signup-name"
-                    type="text"
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Jordan Taylor"
-                    className="w-full rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
+            <div className="relative py-2">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-white/10" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-[#07070B] px-3 text-xs text-zinc-500">
+                  or preview without signing in
+                </span>
+              </div>
+            </div>
 
-                <div>
-                  <label
-                    htmlFor="signup-email"
-                    className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
-                  >
-                    Email address
-                  </label>
-                  <input
-                    id="signup-email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="jordan@domain.com"
-                    className="w-full rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={handleDemo}
+              className="w-full rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#6366F1] hover:from-[#8B5CF6] hover:to-[#7C3AED] px-4 py-3 text-sm font-semibold text-white transition-all disabled:opacity-60"
+            >
+              Try Interactive Demo Sandbox
+            </button>
+          </div>
 
-                <div>
-                  <label
-                    htmlFor="signup-password"
-                    className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
-                  >
-                    Password (minimum 8 characters)
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="signup-password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Create a strong password"
-                      className="w-full rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 pr-10 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#111827] dark:hover:text-white"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2.5 text-xs text-zinc-400">
+            <div className="flex items-start gap-2">
+              <ShieldCheck className="h-4 w-4 text-[#A855F7] shrink-0 mt-0.5" />
+              <p>
+                Google Sign-In keeps your account protected without separate passwords. Your goals
+                and tasks are isolated privately to your account in Cloud Firestore.
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#C084FC] shrink-0 mt-0.5" />
+              <p>
+                Live Gemini AI Roadmaps, AI Mentor, and Insights are enabled for signed-in Google
+                accounts. Demo mode runs safely inside your browser only.
+              </p>
+            </div>
+          </div>
 
-                <div>
-                  <label
-                    htmlFor="signup-confirm"
-                    className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
-                  >
-                    Confirm password
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="signup-confirm"
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat your password"
-                      className="w-full rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 pr-10 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword((v) => !v)}
-                      aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                      className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#111827] dark:hover:text-white"
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 py-2.5 text-sm font-semibold text-white transition-colors"
-                >
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Create Account
-                </button>
-              </form>
-
-              <p className="text-center text-sm text-[#64748B] dark:text-slate-400">
+          <p className="text-center text-xs text-zinc-400">
+            {mode === 'signup' ? (
+              <>
                 Already have an account?{' '}
                 <button
                   type="button"
                   onClick={() => {
-                    resetMessages();
+                    setErrorMsg('');
                     onChangeMode('login');
                   }}
-                  className="font-semibold text-[#4F46E5] dark:text-indigo-400 hover:underline"
+                  className="font-semibold text-[#C084FC] hover:text-white transition-colors"
                 >
                   Sign in
                 </button>
-              </p>
-            </div>
-          )}
-
-          {mode === 'forgot-password' && (
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#111827] dark:text-white">
-                  Reset your password
-                </h1>
-                <p className="text-sm text-[#64748B] dark:text-slate-400">
-                  Enter the email linked to your DOIT account and we will send recovery steps.
-                </p>
-              </div>
-
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
-                >
-                  {errorMsg}
-                </div>
-              )}
-
-              {infoMsg && (
-                <div className="rounded-xl border border-[#16A34A]/30 bg-[#16A34A]/10 px-4 py-3 text-sm text-[#16A34A]">
-                  {infoMsg}
-                </div>
-              )}
-
-              <form onSubmit={handleForgot} className="space-y-4" noValidate>
-                <div>
-                  <label
-                    htmlFor="forgot-email"
-                    className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
-                  >
-                    Email address
-                  </label>
-                  <input
-                    id="forgot-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@domain.com"
-                    className="w-full rounded-lg border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 py-2.5 text-sm font-semibold text-white transition-colors"
-                >
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Send Reset Instructions
-                </button>
-              </form>
-
-              <p className="text-center text-sm text-[#64748B] dark:text-slate-400">
-                Remembered your password?{' '}
+              </>
+            ) : (
+              <>
+                New to ORVETHA AI?{' '}
                 <button
                   type="button"
                   onClick={() => {
-                    resetMessages();
-                    onChangeMode('login');
+                    setErrorMsg('');
+                    onChangeMode('signup');
                   }}
-                  className="font-semibold text-[#4F46E5] dark:text-indigo-400 hover:underline"
+                  className="font-semibold text-[#C084FC] hover:text-white transition-colors"
                 >
-                  Back to Sign In
+                  Create a free account
                 </button>
-              </p>
-            </div>
-          )}
+              </>
+            )}
+          </p>
         </div>
 
-        <p className="text-xs text-[#64748B] dark:text-slate-500">
-          DOIT · Stop Planning Forever. Start Making Progress.
+        <p className="text-xs text-zinc-500">
+          ORVETHA AI · Building Intelligent Digital Experiences
         </p>
       </div>
 
-      {/* Right Split Visual Panel */}
-      <div className="hidden lg:flex lg:col-span-6 relative overflow-hidden bg-[#111827]">
+      {/* Right Branded Orbital Panel */}
+      <div className="hidden lg:block lg:col-span-6 relative overflow-hidden bg-[#050507]">
         <img
-          src="/src/assets/images/auth_split_visual_1796313144132.jpg"
-          alt="Geometric stepped prism representing goal clarity and structured momentum"
+          src="/src/assets/images/orvetha_hero_orbital_1798552124152.jpg"
+          alt="Black and luminous violet orbital sphere for ORVETHA AI"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="h-full w-full object-cover object-center opacity-90"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/90 via-[#111827]/35 to-[#111827]/20" />
-        <div className="relative z-10 mt-auto p-12 max-w-xl space-y-4">
-          <p className="text-xs font-mono uppercase tracking-wider text-indigo-300">
-            DOIT Execution System
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050507] via-[#050507]/35 to-transparent flex flex-col justify-end p-12 text-white">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C084FC] mb-3">
+            ORVETHA Workspace
           </p>
-          <h2 className="font-display text-3xl font-bold text-white leading-tight text-balance">
-            Build calm, measurable momentum every single day.
+          <h2 className="font-display text-3xl font-extrabold leading-tight max-w-md mb-3">
+            Building Intelligent Digital Experiences.
           </h2>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Turn long-term ambitions into clear milestones, realistic daily sessions, and adaptive
-            guidance whenever life shifts.
+          <p className="text-sm text-zinc-300 max-w-md leading-relaxed">
+            Your goals, adaptive roadmaps, and daily actions stay safely synced across refreshes
+            and devices.
           </p>
         </div>
       </div>

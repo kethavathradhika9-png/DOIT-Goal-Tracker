@@ -27,11 +27,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [privacy, setPrivacy] = useState(workspace.user.privacy);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
-
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -71,41 +66,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     handleSaveProfile({ theme: nextTheme });
   };
 
-  const handlePasswordChange = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword.length < 8) {
-      onNotify('error', 'New password must be at least 8 characters.');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      onNotify('error', 'New passwords do not match.');
-      return;
-    }
-
-    setSavingPassword(true);
-    try {
-      await apiRequest('/api/user/password', {
-        method: 'PUT',
-        token,
-        body: { currentPassword, newPassword },
-      });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmNewPassword('');
-      onNotify('success', 'Password updated successfully.');
-    } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Unable to update password.');
-    } finally {
-      setSavingPassword(false);
-    }
-  };
-
   const handleExportData = () => {
     const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `doit-workspace-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `orvetha-ai-workspace-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     onNotify('info', 'Workspace archive exported.');
@@ -169,10 +135,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5">
+            <label
+              htmlFor="settings-name"
+              className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
+            >
               Full Name
             </label>
             <input
+              id="settings-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -180,10 +150,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5">
+            <label
+              htmlFor="settings-role"
+              className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
+            >
               Role / Focus Title
             </label>
             <input
+              id="settings-role"
               type="text"
               value={roleTitle}
               onChange={(e) => setRoleTitle(e.target.value)}
@@ -191,10 +165,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5">
+            <label
+              htmlFor="settings-minutes"
+              className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1.5"
+            >
               Daily Focus Budget (min)
             </label>
             <input
+              id="settings-minutes"
               type="number"
               min={10}
               max={360}
@@ -225,7 +203,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             Theme Preferences
           </h2>
           <p className="text-xs text-[#64748B] dark:text-slate-400">
-            Choose how DOIT renders across your workspace.
+            Choose how ORVETHA AI renders across your workspace.
           </p>
         </div>
 
@@ -343,50 +321,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
-      {/* 5. Password Management */}
-      <section className="rounded-2xl border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-        <div>
-          <h2 className="font-display text-base font-bold text-[#111827] dark:text-white">
-            Password Management
-          </h2>
-          <p className="text-xs text-[#64748B] dark:text-slate-400">
-            Update your account password (minimum 8 characters).
-          </p>
-        </div>
-
-        <form onSubmit={handlePasswordChange} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <input
-            type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Current password"
-            className="rounded-xl border border-[#E5E7EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-950 px-3.5 py-2.5 text-sm"
-          />
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New password"
-            className="rounded-xl border border-[#E5E7EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-950 px-3.5 py-2.5 text-sm"
-          />
-          <input
-            type="password"
-            value={confirmNewPassword}
-            onChange={(e) => setConfirmNewPassword(e.target.value)}
-            placeholder="Confirm new password"
-            className="rounded-xl border border-[#E5E7EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-950 px-3.5 py-2.5 text-sm"
-          />
-          <div className="sm:col-span-3 flex justify-end">
-            <button
-              type="submit"
-              disabled={savingPassword}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#E5E7EB] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-[#111827] dark:text-white"
-            >
-              {savingPassword && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Update Password
-            </button>
-          </div>
-        </form>
+      {/* 5. Account Security */}
+      <section className="rounded-2xl border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-2">
+        <h2 className="font-display text-base font-bold text-[#111827] dark:text-white">
+          Sign-In Security
+        </h2>
+        <p className="text-sm text-[#64748B] dark:text-slate-400">
+          {token === 'demo-local-session'
+            ? 'You are viewing the local demo sandbox. Sign in with Google to save your data permanently to Cloud Firestore.'
+            : 'Your account is protected by Google Sign-In. Passwords and two-step verification are managed safely inside your Google Account settings.'}
+        </p>
       </section>
 
       {/* 6. Account Deletion */}
@@ -433,7 +377,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </h3>
               <p className="text-sm text-[#64748B] dark:text-slate-400">
                 Type <span className="font-mono font-bold text-red-600">DELETE</span> below to
-                permanently erase your DOIT account and all data.
+                permanently erase your ORVETHA AI account and all data.
               </p>
               <input
                 type="text"

@@ -164,6 +164,20 @@ export interface WorkspaceData {
   };
 }
 
+export type FeedbackCategory = 'General' | 'Feature Request' | 'Bug Report' | 'Waitlist';
+
+export interface FeedbackItem {
+  id: string;
+  userId?: string;
+  name: string;
+  email: string;
+  category: FeedbackCategory;
+  planInterest?: string;
+  rating: number;
+  message: string;
+  createdAt: string;
+}
+
 export type AppPage =
   | 'overview'
   | 'goals'
@@ -172,6 +186,7 @@ export type AppPage =
   | 'mentor'
   | 'progress'
   | 'achievements'
+  | 'launch'
   | 'settings';
 
 export type PublicRoute = 'landing' | 'login' | 'signup' | 'forgot-password';

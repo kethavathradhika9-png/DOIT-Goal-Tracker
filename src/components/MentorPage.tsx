@@ -130,7 +130,7 @@ export const MentorPage: React.FC<MentorPageProps> = ({
                     {!isUser && (
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#4F46E5] dark:text-indigo-400 mb-1">
                         <Bot className="h-3.5 w-3.5" />
-                        DOIT Mentor
+                        ORVETHA Mentor
                       </div>
                     )}
                     {msg.content}
@@ -188,7 +188,7 @@ export const MentorPage: React.FC<MentorPageProps> = ({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask your DOIT Mentor how to adapt your plan or prioritize today..."
+              placeholder="Ask your ORVETHA AI Mentor how to adapt your plan or prioritize today..."
               className="flex-1 rounded-xl border border-[#E5E7EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-950 px-4 py-2.5 text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
             />
             <button
@@ -203,7 +203,7 @@ export const MentorPage: React.FC<MentorPageProps> = ({
           </form>
         </div>
 
-        {/* Right Context Panel (Makes it feel like DOIT, not a generic chat clone) */}
+        {/* Right Context Panel */}
         <aside className="lg:col-span-4 rounded-2xl border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
           <div>
             <h2 className="font-display text-sm font-bold text-[#111827] dark:text-white">

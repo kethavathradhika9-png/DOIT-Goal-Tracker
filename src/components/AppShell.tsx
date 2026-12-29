@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Rocket,
   Search,
   Settings,
   Target,
@@ -38,6 +39,7 @@ const NAV_ITEMS: Array<{ id: AppPage; label: string; icon: React.ComponentType<{
   { id: 'mentor', label: 'AI Mentor', icon: Bot },
   { id: 'progress', label: 'Progress', icon: BarChart3 },
   { id: 'achievements', label: 'Achievements', icon: Award },
+  { id: 'launch', label: 'Launch Guide', icon: Rocket },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
